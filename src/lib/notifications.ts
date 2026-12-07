@@ -1,0 +1,129 @@
+type BookingNotification = {
+  name: string;
+  email: string | null;
+  service: string;
+  startsAt: string;
+  manageUrl: string;
+};
+
+export async function sendBookingEmail(booking: BookingNotification) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!apiKey || !from || !booking.email) return { sent: false, reason: "Email delivery is not configured." };
+
+  const sent = await sendEmail(apiKey, {
+      from,
+      to: [booking.email],
+      subject: "Your Aesthetics by Kel appointment",
+      html: `<p>Hi ${escapeHtml(booking.name)},</p><p>Your appointment request for <strong>${escapeHtml(booking.service)}</strong> is confirmed for ${escapeHtml(booking.startsAt)}.</p><p>Manage your appointment: <a href="${escapeHtml(booking.manageUrl)}">view or change booking</a>.</p><p>Aesthetics by Kel · Akure, Nigeria</p>`,
+  });
+  if (!sent) {
+    return { sent: false, reason: "Your appointment is saved, but the confirmation email could not be sent." };
+  }
+  return { sent: true, reason: null };
+}
+
+export async function sendAppointmentUpdateEmail(email: string | null, service: string, startsAt: string, cancelled: boolean) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!apiKey || !from || !email) return { sent: false };
+
+  const sent = await sendEmail(apiKey, {
+      from,
+      to: [email],
+      subject: cancelled ? "Your Aesthetics by Kel appointment was cancelled" : "Your Aesthetics by Kel appointment was rescheduled",
+      html: `<p>Your appointment for <strong>${escapeHtml(service)}</strong> has been ${cancelled ? "cancelled" : `rescheduled to ${escapeHtml(startsAt)}`}.</p><p>Aesthetics by Kel · Akure, Nigeria</p>`,
+  });
+  return { sent };
+}
+
+export async function sendAppointmentReminderEmail(email: string, service: string, startsAt: string) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!apiKey || !from) return { sent: false };
+
+  const sent = await sendEmail(apiKey, {
+      from,
+      to: [email],
+      subject: "Aesthetics by Kel appointment reminder",
+      html: `<p>A gentle reminder of your <strong>${escapeHtml(service)}</strong> appointment on ${escapeHtml(startsAt)}.</p><p>We look forward to seeing you in Akure.</p>`,
+  });
+  return { sent };
+}
+
+export async function sendOwnerWhatsAppNotification(service: string, startsAt: string) {
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+  const apiVersion = process.env.WHATSAPP_API_VERSION;
+  const recipient = process.env.OWNER_WHATSAPP_NUMBER;
+  const templateName = process.env.WHATSAPP_TEMPLATE_NAME;
+  const language = process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? "en";
+
+  if (!phoneNumberId || !accessToken || !apiVersion || !recipient || !templateName) return { sent: false };
+
+  try {
+    const response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: recipient,
+      type: "template",
+      template: {
+        name: templateName,
+        language: { code: language },
+        components: [{
+          type: "body",
+          parameters: [
+            { type: "text", text: service },
+            { type: "text", text: startsAt },
+          ],
+        }],
+      },
+      }),
+    });
+
+    if (!response.ok) {
+      console.error("WhatsApp booking notification failed:", response.status, await response.text());
+      return { sent: false };
+    }
+    return { sent: true };
+  } catch (error) {
+    console.error("WhatsApp booking notification request failed:", error);
+    return { sent: false };
+  }
+}
+
+async function sendEmail(apiKey: string, payload: Record<string, unknown>) {
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      console.error("Email delivery failed:", response.status, await response.text());
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Email delivery request failed:", error);
+    return false;
+  }
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
+}
