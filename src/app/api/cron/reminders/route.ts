@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   }
 
   const now = Date.now();
-  const from = new Date(now + 23 * 60 * 60 * 1000).toISOString();
+  const from = new Date(now).toISOString();
   const until = new Date(now + 25 * 60 * 60 * 1000).toISOString();
   const admin = createSupabaseAdminClient();
   const { data: appointments, error } = await admin
