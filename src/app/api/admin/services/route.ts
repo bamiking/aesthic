@@ -46,6 +46,11 @@ export async function POST(request: NextRequest) {
     .single();
   if (error) {
     console.error("Could not create service:", error.message);
+    if (parsed.data.category === "TATTOO" && error.code === "23514" && error.message.includes("services_category_check")) {
+      return NextResponse.json({
+        error: "Tattoo is not enabled in the database yet. Apply supabase/migrations/202612070001_add_tattoo_category.sql in the Supabase SQL Editor, then try again.",
+      }, { status: 503 });
+    }
     if (error.code === "23505") {
       return NextResponse.json({ error: "An active service with this category and name already exists." }, { status: 409 });
     }
