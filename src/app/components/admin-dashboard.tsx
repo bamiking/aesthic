@@ -151,8 +151,16 @@ export function AdminDashboard() {
     setErrorMessage("");
     setNotice("");
     try {
-      await action();
-      setNotice(success);
+      const result = await action();
+      const message = typeof result === "object"
+        && result !== null
+        && "emailSent" in result
+        && result.emailSent === false
+        && "emailNotice" in result
+        && typeof result.emailNotice === "string"
+        ? `${success} ${result.emailNotice}`
+        : success;
+      setNotice(message);
       await refresh();
     } catch (error) {
       const failure = error as ApiFailure;

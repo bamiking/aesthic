@@ -23,6 +23,28 @@ export async function sendBookingEmail(booking: BookingNotification) {
   return { sent: true, reason: null };
 }
 
+export async function sendAppointmentConfirmationEmail(
+  email: string | null,
+  customerName: string,
+  service: string,
+  startsAt: string,
+) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!email) return { sent: false, reason: "The customer did not provide an email address." };
+  if (!apiKey || !from) return { sent: false, reason: "Email delivery is not configured." };
+
+  const sent = await sendEmail(apiKey, {
+    from,
+    to: [email],
+    subject: "Your Aesthetics by Kel appointment is confirmed",
+    html: `<p>Hi ${escapeHtml(customerName)},</p><p>Your appointment for <strong>${escapeHtml(service)}</strong> has been confirmed for ${escapeHtml(startsAt)}.</p><p>We look forward to welcoming you.</p><p>Aesthetics by Kel · Akure, Nigeria</p>`,
+  });
+  return sent
+    ? { sent: true, reason: null }
+    : { sent: false, reason: "The confirmation email could not be sent." };
+}
+
 export async function sendAppointmentUpdateEmail(email: string | null, service: string, startsAt: string, cancelled: boolean) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;

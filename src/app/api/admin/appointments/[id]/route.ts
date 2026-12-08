@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
-import { sendAppointmentUpdateEmail } from "@/lib/notifications";
+import { sendAppointmentConfirmationEmail, sendAppointmentUpdateEmail } from "@/lib/notifications";
 import { one } from "@/lib/relations";
 
 const updateSchema = z.union([
@@ -57,7 +57,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   const { data: before, error: lookupError } = await admin
     .from("appointments")
-    .select("status, ends_at, customers(email), services(name)")
+    .select("status, starts_at, customers(full_name, email), services(name)")
     .eq("id", id)
     .maybeSingle();
   if (lookupError) {
@@ -87,6 +87,22 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Appointment could not be updated." }, { status: 500 });
   }
   if (!updated) return NextResponse.json({ error: "This appointment has changed. Refresh the dashboard and try again." }, { status: 409 });
+  let confirmationEmail: { emailSent: boolean; emailNotice: string | null } | null = null;
+  if (before.status === "pending" && parsed.data.status === "confirmed") {
+    const customer = one(before.customers);
+    const startsAt = new Intl.DateTimeFormat("en-NG", {
+      dateStyle: "full",
+      timeStyle: "short",
+      timeZone: "Africa/Lagos",
+    }).format(new Date(before.starts_at));
+    const result = await sendAppointmentConfirmationEmail(
+      customer?.email ?? null,
+      customer?.full_name ?? "there",
+      one(before.services)?.name ?? "your service",
+      startsAt,
+    );
+    confirmationEmail = { emailSent: result.sent, emailNotice: result.reason };
+  }
   if (parsed.data.status === "cancelled") {
     await sendAppointmentUpdateEmail(
       one(before?.customers)?.email ?? null,
@@ -95,5 +111,5 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       true,
     );
   }
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, ...confirmationEmail });
 }
