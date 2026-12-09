@@ -908,6 +908,34 @@ h3 em {
   outline: none;
 }
 
+.field textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 12px;
+  border: 1px solid rgba(248, 245, 239, 0.19);
+  border-radius: 0;
+  background: rgba(11, 11, 11, 0.4);
+  color: var(--paper);
+  font-size: 11px;
+  resize: vertical;
+}
+
+.field textarea::placeholder {
+  color: #77736b;
+}
+
+.field textarea:focus {
+  border-color: rgba(212, 175, 55, 0.8);
+}
+
+.reference-image-field {
+  grid-column: 1 / -1;
+}
+
+.field input[type="file"] {
+  padding: 10px 12px;
+}
+
 .field select option {
   background: var(--ink);
   color: var(--paper);
@@ -1051,6 +1079,49 @@ h3 em {
   color: #e2d9c9;
   font-size: 9px;
   line-height: 1.5;
+}
+
+.booking-policies {
+  margin-top: 21px;
+  padding: 16px;
+  border: 1px solid rgba(248, 245, 239, 0.14);
+  color: #b9b1a3;
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+.booking-policies h4 {
+  margin: 0 0 8px;
+  color: var(--champagne);
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.booking-policies ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 17px;
+}
+
+.booking-policies strong {
+  color: #e2d9c9;
+}
+
+.policy-acceptance {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  color: #e2d9c9;
+  cursor: pointer;
+}
+
+.policy-acceptance input {
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: var(--gold);
 }
 
 .booking-submit-row {

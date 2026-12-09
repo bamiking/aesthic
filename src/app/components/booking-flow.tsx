@@ -47,6 +47,8 @@ export function BookingFlow() {
   const [errorMessage, setErrorMessage] = useState("");
   const [booking, setBooking] = useState<BookingResult | null>(null);
   const [details, setDetails] = useState({ fullName: "", phone: "", email: "", notes: "" });
+  const [referenceImage, setReferenceImage] = useState<File | null>(null);
+  const [policiesAccepted, setPoliciesAccepted] = useState(false);
 
   useEffect(() => {
     fetch("/api/services")
@@ -103,14 +105,18 @@ export function BookingFlow() {
     }
     setSubmitting(true);
     setErrorMessage("");
+    const formData = new FormData();
+    formData.set("serviceId", serviceId);
+    formData.set("startsAt", selectedTime);
+    formData.set("fullName", details.fullName);
+    formData.set("phone", details.phone);
+    formData.set("email", details.email);
+    formData.set("notes", details.notes);
+    formData.set("policiesAccepted", String(policiesAccepted));
+    if (referenceImage) formData.set("referenceImage", referenceImage);
     const response = await fetch("/api/appointments", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        serviceId,
-        startsAt: selectedTime,
-        ...details,
-      }),
+      body: formData,
     }).catch(() => null);
     if (!response) {
       setErrorMessage("We could not reach the booking service. Please try again.");
@@ -231,14 +237,31 @@ export function BookingFlow() {
           <input autoComplete="tel" type="tel" minLength={7} maxLength={32} required value={details.phone} onChange={(event) => setDetails({ ...details, phone: event.target.value })} placeholder="Your best contact number" />
         </label>
         <label className="field">
-          <span>Email <small>OPTIONAL, FOR YOUR CONFIRMATION</small></span>
-          <input autoComplete="email" type="email" value={details.email} onChange={(event) => setDetails({ ...details, email: event.target.value })} placeholder="you@example.com" />
+          <span>Email address</span>
+          <input autoComplete="email" type="email" maxLength={254} required value={details.email} onChange={(event) => setDetails({ ...details, email: event.target.value })} placeholder="you@example.com" />
         </label>
         <label className="field">
-          <span>Notes <small>OPTIONAL</small></span>
-          <input maxLength={1000} value={details.notes} onChange={(event) => setDetails({ ...details, notes: event.target.value })} placeholder="Anything you would like us to know?" />
+          <span>Additional note <small>OPTIONAL</small></span>
+          <textarea maxLength={1000} value={details.notes} onChange={(event) => setDetails({ ...details, notes: event.target.value })} placeholder="Anything you would like us to know?" />
+        </label>
+        <label className="field reference-image-field">
+          <span>Tattoo reference image <small>OPTIONAL · JPG, PNG OR WEBP · MAX 5 MB</small></span>
+          <input accept="image/jpeg,image/png,image/webp" type="file" onChange={(event) => setReferenceImage(event.target.files?.[0] ?? null)} />
+          {referenceImage && <span className="field-hint">Selected: {referenceImage.name}</span>}
         </label>
       </div>
+      <section className="booking-policies" aria-labelledby="booking-policies-heading">
+        <h4 id="booking-policies-heading">A few studio policies</h4>
+        <ul>
+          <li><strong>Cancellation:</strong> Please cancel at least 24 hours before your appointment.</li>
+          <li><strong>Late arrivals:</strong> A 15-minute grace period is allowed; later arrivals may need to be rescheduled.</li>
+          <li><strong>Rescheduling:</strong> One reschedule is allowed with at least 24 hours’ notice.</li>
+        </ul>
+        <label className="policy-acceptance">
+          <input type="checkbox" required checked={policiesAccepted} onChange={(event) => setPoliciesAccepted(event.target.checked)} />
+          <span>I have read and agree to these booking policies.</span>
+        </label>
+      </section>
       {reviewing && selectedService && (
         <section className="booking-review" aria-label="Review appointment details">
           <div className="booking-review-title">
@@ -251,8 +274,9 @@ export function BookingFlow() {
             <div><dt>Duration & price</dt><dd>{formatDuration(selectedService.duration_minutes)} · {formatNaira(selectedService.price_ngn)}</dd></div>
             <div><dt>Your name</dt><dd>{details.fullName}</dd></div>
             <div><dt>Phone</dt><dd>{details.phone}</dd></div>
-            {details.email && <div><dt>Email</dt><dd>{details.email}</dd></div>}
+            <div><dt>Email</dt><dd>{details.email}</dd></div>
             {details.notes && <div><dt>Notes</dt><dd>{details.notes}</dd></div>}
+            {referenceImage && <div><dt>Tattoo reference</dt><dd>{referenceImage.name}</dd></div>}
           </dl>
         </section>
       )}

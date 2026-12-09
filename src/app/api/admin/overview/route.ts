@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid appointment page." }, { status: 400 });
   }
   const admin = createSupabaseAdminClient();
-  const appointmentSelection = "id, starts_at, ends_at, duration_minutes, price_ngn, status, notes, services(name, category), staff(id, display_name), customers(full_name, phone, email)";
+  const appointmentSelection = "id, starts_at, ends_at, duration_minutes, price_ngn, status, notes, reference_image_path, services(name, category), staff(id, display_name), customers(full_name, phone, email)";
   const completedPageValue = Number(request.nextUrl.searchParams.get("completedPage") ?? "0");
   if (!Number.isInteger(completedPageValue) || completedPageValue < 0 || completedPageValue > 10000) {
     return NextResponse.json({ error: "Invalid completed appointment page." }, { status: 400 });
@@ -43,11 +43,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Dashboard data is temporarily unavailable." }, { status: 503 });
   }
 
+  const referencePaths = Array.from(new Set([
+    ...(appointments.data ?? []),
+    ...(completedAppointments.data ?? []),
+  ].flatMap((appointment) => appointment.reference_image_path ? [appointment.reference_image_path] : [])));
+  const signedImages = referencePaths.length
+    ? await admin.storage.from("appointment-references").createSignedUrls(referencePaths, 3600)
+    : { data: [], error: null };
+  if (signedImages.error) {
+    console.error("Could not sign appointment reference images:", signedImages.error.message);
+    return NextResponse.json({ error: "Appointment reference images are temporarily unavailable." }, { status: 503 });
+  }
+  const signedUrlByPath = new Map((signedImages.data ?? []).map((image) => [image.path, image.signedUrl]));
+  const withSignedImage = <T extends { reference_image_path: string | null }>(appointment: T) => ({
+    ...appointment,
+    reference_image_url: appointment.reference_image_path
+      ? signedUrlByPath.get(appointment.reference_image_path) ?? null
+      : null,
+  });
+
   return NextResponse.json({
-    appointments: appointments.data,
+    appointments: (appointments.data ?? []).map(withSignedImage),
     appointmentCount: appointments.count ?? 0,
     appointmentPage: pageValue,
-    completedAppointments: completedAppointments.data,
+    completedAppointments: (completedAppointments.data ?? []).map(withSignedImage),
     completedAppointmentCount: completedAppointments.count ?? 0,
     completedAppointmentPage: completedPageValue,
     bookingTotals: one(totals.data),

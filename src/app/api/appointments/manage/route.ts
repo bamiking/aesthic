@@ -76,7 +76,11 @@ export async function POST(request: NextRequest) {
     email,
     serviceName,
     displayTime,
-    parsed.data.action === "cancel",
+    parsed.data.action === "cancel" ? "cancelled" : "rescheduled",
   );
-  return NextResponse.json({ success: true, emailSent: notification.sent });
+  return NextResponse.json({
+    success: true,
+    emailSent: notification.sent,
+    emailNotice: notification.notice,
+  });
 }

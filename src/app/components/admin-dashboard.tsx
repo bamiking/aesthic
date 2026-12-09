@@ -45,6 +45,7 @@ type AppointmentRow = {
   duration_minutes: number;
   price_ngn: number | null;
   notes: string;
+  reference_image_url: string | null;
   services: { name: string; category: string } | { name: string; category: string }[] | null;
   staff: { id: string; display_name: string } | { id: string; display_name: string }[] | null;
   customers: { full_name: string; phone: string; email: string | null } | { full_name: string; phone: string; email: string | null }[] | null;
@@ -356,6 +357,7 @@ export function AdminDashboard() {
                         <td>
                           <strong>{customer?.full_name ?? "Client"}</strong>
                           <span>{service?.name ?? "Service"} · {customer?.phone ?? ""}</span>
+                          {customer?.email && <a href={`mailto:${customer.email}`}>{customer.email}</a>}
                         </td>
                         <td>
                           <strong>{formatInTimeZone(appointment.starts_at, data.settings.time_zone)}</strong>
@@ -422,6 +424,7 @@ export function AdminDashboard() {
                             </div>
                           ) : <span className="cancelled-label">Slot released</span>}
                           {appointment.notes && <details className="client-note"><summary>Client note</summary><p>{appointment.notes}</p></details>}
+                          {appointment.reference_image_url && <details className="client-note"><summary>Tattoo reference image</summary><p><a href={appointment.reference_image_url} target="_blank" rel="noreferrer">View uploaded image</a></p></details>}
                         </td>
                       </tr>
                     );
@@ -460,6 +463,7 @@ export function AdminDashboard() {
                         <td>
                           <strong>{customer?.full_name ?? "Client"}</strong>
                           <span>{service?.name ?? "Service"} · {customer?.phone ?? ""}</span>
+                          {customer?.email && <a href={`mailto:${customer.email}`}>{customer.email}</a>}
                         </td>
                         <td>
                           <strong>{formatInTimeZone(appointment.starts_at, data.settings.time_zone)}</strong>
@@ -476,6 +480,7 @@ export function AdminDashboard() {
                             Restore to schedule
                           </button>
                           {appointment.notes && <details className="client-note"><summary>Client note</summary><p>{appointment.notes}</p></details>}
+                          {appointment.reference_image_url && <details className="client-note"><summary>Tattoo reference image</summary><p><a href={appointment.reference_image_url} target="_blank" rel="noreferrer">View uploaded image</a></p></details>}
                         </td>
                       </tr>
                     );

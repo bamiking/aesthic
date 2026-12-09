@@ -39,20 +39,27 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Appointment could not be rescheduled." }, { status: error ? 500 : 404 });
     }
 
-    const { data: appointment } = await admin
+    const { data: appointment, error: appointmentError } = await admin
       .from("appointments")
-      .select("customers(email), services(name)")
+      .select("customers(full_name, email), services(name)")
       .eq("id", id)
       .single();
-    const email = one(appointment?.customers)?.email ?? null;
+    if (appointmentError) console.error("Could not load customer for reschedule notification:", appointmentError.message);
+    const customer = one(appointment?.customers);
+    const email = customer?.email ?? null;
     const service = one(appointment?.services)?.name ?? "your service";
-    await sendAppointmentUpdateEmail(
+    const notification = await sendAppointmentUpdateEmail(
       email,
       service,
       new Intl.DateTimeFormat("en-NG", { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date(parsed.data.startsAt)),
-      false,
+      "rescheduled",
+      customer?.full_name ?? "there",
     );
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      emailSent: notification.sent,
+      emailNotice: notification.notice,
+    });
   }
 
   const { data: before, error: lookupError } = await admin
@@ -104,12 +111,19 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     confirmationEmail = { emailSent: result.sent, emailNotice: result.reason };
   }
   if (parsed.data.status === "cancelled") {
-    await sendAppointmentUpdateEmail(
-      one(before?.customers)?.email ?? null,
+    const customer = one(before.customers);
+    const notification = await sendAppointmentUpdateEmail(
+      customer?.email ?? null,
       one(before?.services)?.name ?? "your service",
       "",
-      true,
+      before.status === "pending" ? "rejected" : "cancelled",
+      customer?.full_name ?? "there",
     );
+    return NextResponse.json({
+      success: true,
+      emailSent: notification.sent,
+      emailNotice: notification.notice,
+    });
   }
   return NextResponse.json({ success: true, ...confirmationEmail });
 }

@@ -80,13 +80,18 @@ export default function ManageBookingPage() {
       setSaving(false);
       return;
     }
-    const result = await response.json() as { error?: string; success?: boolean };
+    const result = await response.json() as { error?: string; success?: boolean; emailSent?: boolean; emailNotice?: string | null };
     if (!response.ok) {
       setErrorMessage(result.error ?? "Your appointment could not be updated.");
       setSaving(false);
       return;
     }
-    setNotice(action === "cancel" ? "Your appointment is cancelled. Its time is now available." : "Your appointment has been rescheduled.");
+    const actionNotice = action === "cancel"
+      ? "Your appointment is cancelled. Its time is now available."
+      : "Your appointment has been rescheduled.";
+    setNotice(result.emailSent === false && result.emailNotice
+      ? `${actionNotice} ${result.emailNotice}`
+      : actionNotice);
     setAppointment((current) => current && action === "cancel"
       ? { ...current, status: "cancelled" }
       : current ? { ...current, starts_at: selectedTime } : null);
